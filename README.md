@@ -87,7 +87,7 @@ Build a fully self-contained single HTML file — no dependencies, no internet c
 | **HamQSL.com** | `hamqsl.com/solarxml.php` | Solar indices + band conditions (XML) |
 | **NOAA SWPC** | `services.swpc.noaa.gov` | 3-day space weather forecast (plain text) |
 
-> **Note on CORS:** HamQSL does not send CORS headers. The app tries a direct fetch first; if blocked by the browser, it falls back automatically to a self-hosted Cloudflare Worker (`hamqsl-proxy.fritz-a2e.workers.dev`). Worker source is included under `cloudflare-worker/`.
+> **Note on CORS:** HamQSL does not send CORS headers. The app therefore fetches it via a self-hosted Cloudflare Worker (`hamqsl-proxy.fritz-a2e.workers.dev`). Worker source is included under `cloudflare-worker/`.
 
 ---
 

@@ -13,5 +13,14 @@ module.exports = {
   plugins: ['react-refresh'],
   rules: {
     'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
+    // Internal sub-components only, no public API — PropTypes add no value here
+    'react/prop-types': 'off',
   },
+  overrides: [
+    {
+      // Build tooling runs in Node, not the browser
+      files: ['vite.config.js', 'tailwind.config.js', 'postcss.config.js'],
+      env: { node: true },
+    },
+  ],
 }

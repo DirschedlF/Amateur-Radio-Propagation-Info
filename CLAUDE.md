@@ -30,7 +30,7 @@ npm run lint             # ESLint
 
 ### Single component design
 
-The entire app lives in `src/PropagationDashboard.jsx` (~765 lines), consistent with the sibling DXCC Analyzer Pro pattern. No routing, no additional component files.
+The entire app lives in `src/PropagationDashboard.jsx` (~760 lines), consistent with the sibling DXCC Analyzer Pro pattern. No routing, no additional component files.
 
 Sub-components (defined in the same file, not exported):
 
@@ -45,11 +45,9 @@ Sub-components (defined in the same file, not exported):
 
 ### Data sources and CORS handling
 
-**HamQSL** (`https://www.hamqsl.com/solarxml.php`) — XML endpoint, no CORS headers. Strategy:
-1. Try direct fetch first (works if user's browser/network allows it)
-2. On failure, fall back to the self-hosted Cloudflare Worker at `https://hamqsl-proxy.fritz-a2e.workers.dev`
+**HamQSL** (`https://www.hamqsl.com/solarxml.php`) — XML endpoint, no CORS headers, so a direct browser fetch always fails. The app therefore fetches only via the self-hosted Cloudflare Worker at `https://hamqsl-proxy.fritz-a2e.workers.dev`.
 
-Worker source: `cloudflare-worker/index.js` (deployed via `wrangler deploy` from `cloudflare-worker/`). The worker adds `Access-Control-Allow-Origin: *` and `Cache-Control: no-store` to ensure fresh data on every request. See `docs/security-audit.md` (SEC-01) for rationale.
+Worker source: `cloudflare-worker/index.js` (deployed via `wrangler deploy` from `cloudflare-worker/`). The worker adds `Access-Control-Allow-Origin: *` and `Cache-Control: no-store` to ensure fresh data on every request. Upstream failures return 502 (unreachable / non-2xx) or 504 (8 s timeout) — always with the CORS header, so the browser surfaces the real error. See `docs/security-audit.md` (SEC-01) for rationale.
 
 **NOAA SWPC** (`https://services.swpc.noaa.gov/text/3-day-forecast.txt`) — plain text, supports CORS; fetched directly.
 
@@ -57,13 +55,16 @@ Worker source: `cloudflare-worker/index.js` (deployed via `wrangler deploy` from
 
 ```
 refresh() calls Promise.allSettled([fetchHamQSL(), fetchNoaa()])
-  fetchHamQSL() → direct fetch, then proxy fallback → parseHamQSL(xml) → solar state
+  fetchHamQSL() → Worker proxy → parseHamQSL(xml) → solar state
   fetchNoaa()   → direct fetch → noaa string state
+  Both use fetchWithTimeout() (FETCH_TIMEOUT = 10 s, AbortSignal.timeout)
 Auto-refresh every 15 minutes (AUTO_REFRESH = 15 * 60 * 1000) via setInterval
 
 On each refresh:
-  - SFI/K-Index trend computed by comparing new values against localStorage keys
-    (prop_prev_sfi, prop_prev_kindex)
+  - updateTrends(): when HamQSL's `updated` timestamp differs from prop_curr_updated,
+    prop_curr_* is shifted into prop_prev_* and the new values become prop_curr_*.
+    Trend = current vs. prop_prev_* — so arrows persist until the next HamQSL dataset
+    (HamQSL updates only every few hours), not just until the next fetch.
   - Storm banner auto-resets (stormDismissed = false) so it reappears if conditions persist
 ```
 
@@ -89,10 +90,10 @@ HamQSL provides one condition per group (day + night). The `BANDS` array has 4 e
 | Constant | Value / Purpose |
 |---|---|
 | `APP_VERSION` | Current version string (displayed in header) |
-| `HAMQSL_URL` | `https://www.hamqsl.com/solarxml.php` |
-| `HAMQSL_PROXY` | `https://hamqsl-proxy.fritz-a2e.workers.dev` |
+| `HAMQSL_PROXY` | `https://hamqsl-proxy.fritz-a2e.workers.dev` (proxies `hamqsl.com/solarxml.php`) |
 | `NOAA_URL` | `https://services.swpc.noaa.gov/text/3-day-forecast.txt` |
 | `AUTO_REFRESH` | `15 * 60 * 1000` (15 minutes) |
+| `FETCH_TIMEOUT` | `10 * 1000` (10 seconds per request) |
 | `PROP_LINKS` | Array of 7 external propagation tools (DR2W, VOACAP, Proppy, NOAA, QSL.net, DXView, Propagation-Reports) |
 | `DX_LINKS` | Array of 18 external DX resources (DX World, NG3K, DX-World Timeline, 425 DX News, DXHeat, DXMAPS, Club Log, Holy Cluster, DXWatch, HA8TKS, 73 QRZ, OpenHamClock, HamClock Pro, DX Contest Monitor, GDXF, DXLook, Amateur Radio Frequency Germany, DXCC Analyzer Pro) |
 
@@ -102,8 +103,11 @@ HamQSL provides one condition per group (day + night). The `BANDS` array has 4 e
 |---|---|
 | `prop_callsign` | User callsign (settings modal) |
 | `prop_locator` | Maidenhead locator (settings modal, used to personalise DXView link) |
-| `prop_prev_sfi` | Previous SFI value (for trend arrow calculation) |
-| `prop_prev_kindex` | Previous K-Index value (for trend arrow calculation) |
+| `prop_curr_updated` | `updated` timestamp of the last seen HamQSL dataset |
+| `prop_curr_sfi` | SFI of the last seen HamQSL dataset |
+| `prop_curr_kindex` | K-Index of the last seen HamQSL dataset |
+| `prop_prev_sfi` | SFI of the dataset before that (trend baseline) |
+| `prop_prev_kindex` | K-Index of the dataset before that (trend baseline) |
 
 ## Features
 

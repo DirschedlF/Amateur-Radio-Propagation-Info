@@ -4,10 +4,10 @@ import { RefreshCw, Radio, AlertCircle, ChevronDown, ChevronUp, Settings } from 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const APP_VERSION  = '1.3.7'
-const HAMQSL_URL   = 'https://www.hamqsl.com/solarxml.php'
-const HAMQSL_PROXY = 'https://hamqsl-proxy.fritz-a2e.workers.dev'
+const HAMQSL_PROXY = 'https://hamqsl-proxy.fritz-a2e.workers.dev' // proxies hamqsl.com/solarxml.php
 const NOAA_URL     = 'https://services.swpc.noaa.gov/text/3-day-forecast.txt'
 const AUTO_REFRESH = 15 * 60 * 1000 // 15 minutes
+const FETCH_TIMEOUT = 10 * 1000     // 10 seconds per request
 
 const PROP_LINKS = [
   { name: 'DR2W DX Propagation',         desc: 'Europa · 10m · Live-Karte',          url: 'https://propagation.dr2w.de/dxprop.php?area=europe&band=10M&mode=1&time=utc' },
@@ -127,19 +127,48 @@ function auroraStyle(v) {
 
 // ─── Data fetching ────────────────────────────────────────────────────────────
 
-async function fetchHamQSL() {
-  let text
+// fetch() with a hard timeout, so a hanging server can't block the UI forever
+async function fetchWithTimeout(url) {
   try {
-    const r = await fetch(HAMQSL_URL)
-    if (!r.ok) throw new Error(`HTTP ${r.status}`)
-    text = await r.text()
-  } catch {
-    // HamQSL has no CORS headers — fall back to our Cloudflare Worker proxy
-    const r = await fetch(HAMQSL_PROXY)
-    if (!r.ok) throw new Error(`Proxy HTTP ${r.status}`)
-    text = await r.text()
+    return await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT) })
+  } catch (err) {
+    if (err.name === 'TimeoutError') throw new Error(`Zeitüberschreitung nach ${FETCH_TIMEOUT / 1000} s`)
+    throw err
   }
-  return parseHamQSL(text)
+}
+
+// HamQSL sends no CORS headers, so a direct browser fetch always fails —
+// go straight to our Cloudflare Worker proxy.
+async function fetchHamQSL() {
+  const r = await fetchWithTimeout(HAMQSL_PROXY)
+  if (!r.ok) throw new Error(`Proxy HTTP ${r.status}`)
+  return parseHamQSL(await r.text())
+}
+
+// Trend arrows compare against the previous HamQSL *dataset*, not the previous
+// fetch: HamQSL updates only every few hours, so values are shifted only when
+// the dataset's `updated` timestamp changes.
+function updateTrends(data) {
+  const store = (key, n) => isNaN(n) ? localStorage.removeItem(key) : localStorage.setItem(key, String(n))
+  const sfi = parseInt(data.solarflux)
+  const k   = parseInt(data.kindex)
+
+  if (data.updated !== localStorage.getItem('prop_curr_updated')) {
+    const currSfi = localStorage.getItem('prop_curr_sfi')
+    const currK   = localStorage.getItem('prop_curr_kindex')
+    if (currSfi !== null) localStorage.setItem('prop_prev_sfi',    currSfi)
+    if (currK   !== null) localStorage.setItem('prop_prev_kindex', currK)
+    store('prop_curr_sfi',    sfi)
+    store('prop_curr_kindex', k)
+    localStorage.setItem('prop_curr_updated', data.updated)
+  }
+
+  const trend = (now, prev) =>
+    isNaN(now) || isNaN(prev) ? null : now > prev ? 'up' : now < prev ? 'down' : 'same'
+  return {
+    sfi: trend(sfi, parseInt(localStorage.getItem('prop_prev_sfi'))),
+    k:   trend(k,   parseInt(localStorage.getItem('prop_prev_kindex'))),
+  }
 }
 
 function parseHamQSL(xml) {
@@ -177,7 +206,7 @@ function parseHamQSL(xml) {
 
 async function fetchNoaa() {
   try {
-    const r = await fetch(NOAA_URL)
+    const r = await fetchWithTimeout(NOAA_URL)
     if (!r.ok) return '(NOAA-Prognose nicht verfügbar)'
     const text  = await r.text()
     const lines = text.split('\n')
@@ -298,20 +327,9 @@ export default function PropagationDashboard() {
       if (solarResult.status === 'fulfilled') {
         setSolar(solarResult.value)
         setLastUpdated(new Date())
-        // Trend-Berechnung
-        const newSfi = parseInt(solarResult.value.solarflux)
-        const newKi  = parseInt(solarResult.value.kindex)
-        const oldSfi = parseInt(localStorage.getItem('prop_prev_sfi'))
-        const oldKi  = parseInt(localStorage.getItem('prop_prev_kindex'))
-
-        if (!isNaN(newSfi) && !isNaN(oldSfi)) {
-          setSfiTrend(newSfi > oldSfi ? 'up' : newSfi < oldSfi ? 'down' : 'same')
-        }
-        if (!isNaN(newKi) && !isNaN(oldKi)) {
-          setKTrend(newKi > oldKi ? 'up' : newKi < oldKi ? 'down' : 'same')
-        }
-        if (!isNaN(newSfi)) localStorage.setItem('prop_prev_sfi',    String(newSfi))
-        if (!isNaN(newKi))  localStorage.setItem('prop_prev_kindex', String(newKi))
+        const trends = updateTrends(solarResult.value)
+        setSfiTrend(trends.sfi)
+        setKTrend(trends.k)
       } else {
         setError(`HamQSL: ${solarResult.reason?.message ?? 'Unbekannter Fehler'}`)
         setSfiTrend(null)
