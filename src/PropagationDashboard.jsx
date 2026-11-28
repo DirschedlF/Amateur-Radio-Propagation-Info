@@ -3,7 +3,7 @@ import { RefreshCw, Radio, AlertCircle, ChevronDown, ChevronUp, Settings } from 
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const APP_VERSION  = '1.3.7'
+const APP_VERSION  = '1.3.8'
 const HAMQSL_PROXY = 'https://hamqsl-proxy.fritz-a2e.workers.dev' // proxies hamqsl.com/solarxml.php
 const NOAA_URL     = 'https://services.swpc.noaa.gov/text/3-day-forecast.txt'
 const AUTO_REFRESH = 15 * 60 * 1000 // 15 minutes
@@ -35,6 +35,7 @@ const DX_LINKS = [
   { name: 'DX Contest Monitor',  desc: 'Live DX-Spots & Contest-Monitoring',         url: 'https://dxcontest.org/monitor.html' },
   { name: 'GDXF',                desc: 'German DX Foundation — DX-News & Informationen', url: 'https://www.gdxf.de/' },
   { name: 'DXLook',              desc: 'DX-Cluster, Spots & Rufzeichen-Suche',        url: 'https://dxlook.com/' },
+  { name: 'HamDash',             desc: 'Echtzeit-Dashboard: Ausbreitung, DX-Spots, POTA, Contests & Greyline', url: 'https://hamdash.com/' },
   { name: 'Amateur Radio Frequency Germany', desc: 'Deutsche Amateurfunk-Frequenzbereiche (AFuV, Klassen A/E/N)', url: 'https://dirschedlf.github.io/Amateur-Radio-Frequency-Germany/' },
   { name: 'DXCC Analyzer Pro',   desc: 'ADIF-Logbuch-Analyse & DXCC-Tracking',        url: 'https://dirschedlf.github.io/Amateur-Radio-DXCC-Analyzer-Pro/' },
 ]
