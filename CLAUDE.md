@@ -38,6 +38,7 @@ Sub-components (defined in the same file, not exported):
 |---|---|
 | `MetricCard` | Large metric display (SFI, K, A, SSN) with label, value, sub-label, optional children (KBar) and hover tooltip |
 | `InfoPill` | Compact inline metric (Solar Wind, X-Ray, Bz, Proton, Aurora, Geomag, Signal/Noise) with icon, label, value, colour class, and hover tooltip |
+| `Tooltip` + `useTooltipPlacement()` | Shared hover tooltip for MetricCard/InfoPill. Above the card by default; flips below when there is no room under the sticky header (measured on `mouseenter`). `z-[5]` keeps it under the header (`z-10`); width capped at card width + 1rem so it never overflows the viewport |
 | `KBar` | Visual 0–9 gauge bar for K-Index inside MetricCard |
 | `CondPill` | Coloured Good/Fair/Poor pill for band conditions table |
 | `UtcClock` | Live UTC clock in the header (HH:MM:SS, seconds hidden on mobile). Own 1 s timer aligned to the full second, so only the clock re-renders |
@@ -123,7 +124,7 @@ HamQSL provides one condition per group (day + night). The `BANDS` array has 4 e
 - Proton flux (with NOAA S-scale S1–S4+)
 - Aurora activity (0–9 with Aktiv/Sturm indicator)
 
-All MetricCards and InfoPills have hover tooltips with amateur-radio-relevant explanations.
+All MetricCards and InfoPills have hover tooltips with amateur-radio-relevant explanations. Tooltips never cover the sticky header: near the top of the viewport they open below the card.
 
 ### Geomagnetic Storm Banner
 Dismissable red banner when K ≥ 5, showing NOAA G-scale (G1–G5). Resets on each auto-refresh.

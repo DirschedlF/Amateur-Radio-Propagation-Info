@@ -1,9 +1,9 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { RefreshCw, Radio, AlertCircle, ChevronDown, ChevronUp, Settings } from 'lucide-react'
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const APP_VERSION  = '1.3.9'
+const APP_VERSION  = '1.3.10'
 const HAMQSL_PROXY = 'https://hamqsl-proxy.fritz-a2e.workers.dev' // proxies hamqsl.com/solarxml.php
 const NOAA_URL     = 'https://services.swpc.noaa.gov/text/3-day-forecast.txt'
 const AUTO_REFRESH = 15 * 60 * 1000 // 15 minutes
@@ -255,14 +255,42 @@ function KBar({ value }) {
   )
 }
 
-function MetricCard({ label, value, style: s, tooltip, children }) {
+// ─── Tooltips ──
+// Shown above the card by default. If there isn't room between the sticky
+// header and the card (card near the top of the viewport), the tooltip flips
+// below the card instead. z-[5] keeps it above neighbouring cards but under
+// the sticky header (z-10), so it can never cover the header.
+const TIP_BASE  = 'pointer-events-none invisible opacity-0 group-hover:visible group-hover:opacity-100 transition-opacity duration-150 absolute left-1/2 -translate-x-1/2 z-[5] w-60 max-w-[calc(100%+1rem)] px-3 py-2.5 rounded-lg bg-gray-800 border border-gray-700 text-xs text-gray-300 leading-relaxed shadow-xl'
+const TIP_ABOVE = 'bottom-full mb-2'
+const TIP_BELOW = 'top-full mt-2'
+const TIP_GAP   = 8 // px, matches mb-2 / mt-2
+
+function useTooltipPlacement() {
+  const tipRef = useRef(null)
+  const [below, setBelow] = useState(false)
+  const onMouseEnter = useCallback(e => {
+    const tip = tipRef.current
+    if (!tip) return
+    const headerBottom = document.querySelector('header')?.getBoundingClientRect().bottom ?? 0
+    const cardTop      = e.currentTarget.getBoundingClientRect().top
+    setBelow(cardTop - tip.offsetHeight - TIP_GAP < headerBottom)
+  }, [])
+  return { tipRef, below, onMouseEnter }
+}
+
+function Tooltip({ tipRef, below, children }) {
   return (
-    <div className={`group relative rounded-xl p-5 border border-gray-800 ${s.card}`}>
-      {tooltip && (
-        <div className="pointer-events-none invisible opacity-0 group-hover:visible group-hover:opacity-100 transition-opacity duration-150 absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-30 w-60 max-w-[calc(100%+1rem)] px-3 py-2.5 rounded-lg bg-gray-800 border border-gray-700 text-xs text-gray-300 leading-relaxed shadow-xl">
-          {tooltip}
-        </div>
-      )}
+    <div ref={tipRef} role="tooltip" className={`${TIP_BASE} ${below ? TIP_BELOW : TIP_ABOVE}`}>
+      {children}
+    </div>
+  )
+}
+
+function MetricCard({ label, value, style: s, tooltip, children }) {
+  const { tipRef, below, onMouseEnter } = useTooltipPlacement()
+  return (
+    <div className={`group relative rounded-xl p-5 border border-gray-800 ${s.card}`} onMouseEnter={onMouseEnter}>
+      {tooltip && <Tooltip tipRef={tipRef} below={below}>{tooltip}</Tooltip>}
       <div className="text-[11px] font-medium text-gray-500 mb-2 uppercase tracking-wider">{label}</div>
       <div className={`text-4xl font-bold tracking-tight ${s.value}`}>{value}</div>
       <div className={`text-xs mt-1.5 font-medium ${s.sub}`}>{s.label}</div>
@@ -272,13 +300,10 @@ function MetricCard({ label, value, style: s, tooltip, children }) {
 }
 
 function InfoPill({ icon, label, value, valueClass, tooltip }) {
+  const { tipRef, below, onMouseEnter } = useTooltipPlacement()
   return (
-    <div className="group relative bg-gray-900 rounded-lg px-4 py-3 border border-gray-800 flex items-center gap-3">
-      {tooltip && (
-        <div className="pointer-events-none invisible opacity-0 group-hover:visible group-hover:opacity-100 transition-opacity duration-150 absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-30 w-60 max-w-[calc(100%+1rem)] px-3 py-2.5 rounded-lg bg-gray-800 border border-gray-700 text-xs text-gray-300 leading-relaxed shadow-xl">
-          {tooltip}
-        </div>
-      )}
+    <div className="group relative bg-gray-900 rounded-lg px-4 py-3 border border-gray-800 flex items-center gap-3" onMouseEnter={onMouseEnter}>
+      {tooltip && <Tooltip tipRef={tipRef} below={below}>{tooltip}</Tooltip>}
       <span className="text-xl leading-none">{icon}</span>
       <div>
         <div className="text-[11px] text-gray-500 leading-none mb-1">{label}</div>
