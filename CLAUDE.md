@@ -40,6 +40,7 @@ Sub-components (defined in the same file, not exported):
 | `InfoPill` | Compact inline metric (Solar Wind, X-Ray, Bz, Proton, Aurora, Geomag, Signal/Noise) with icon, label, value, colour class, and hover tooltip |
 | `KBar` | Visual 0–9 gauge bar for K-Index inside MetricCard |
 | `CondPill` | Coloured Good/Fair/Poor pill for band conditions table |
+| `UtcClock` | Live UTC clock in the header (HH:MM:SS, seconds hidden on mobile). Own 1 s timer aligned to the full second, so only the clock re-renders |
 | `TrendArrow` | ↑ / ↓ indicator for SFI and K-Index trend (comparing current vs. previous localStorage value) |
 | Settings modal | Inline modal for callsign + Maidenhead locator (stored in localStorage) |
 
@@ -139,6 +140,9 @@ Each section toggles via header click:
 
 ### Settings Modal
 Gear icon → modal with callsign + Maidenhead locator fields. Saved to localStorage, used to personalise the DXView HF Perspective link via `resolveLinks()`.
+
+### UTC Clock
+Live UTC time in the header (`UtcClock`); hover shows the UTC date. Header is responsive: short title on mobile, refresh button icon-only below `md`, "Stand" time from `lg`.
 
 ### Auto-Refresh
 Every 15 minutes via `setInterval`. Manual refresh button always available. Loading skeleton shown during fetch.

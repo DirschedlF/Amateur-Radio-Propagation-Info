@@ -3,7 +3,7 @@ import { RefreshCw, Radio, AlertCircle, ChevronDown, ChevronUp, Settings } from 
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const APP_VERSION  = '1.3.8'
+const APP_VERSION  = '1.3.9'
 const HAMQSL_PROXY = 'https://hamqsl-proxy.fritz-a2e.workers.dev' // proxies hamqsl.com/solarxml.php
 const NOAA_URL     = 'https://services.swpc.noaa.gov/text/3-day-forecast.txt'
 const AUTO_REFRESH = 15 * 60 * 1000 // 15 minutes
@@ -259,7 +259,7 @@ function MetricCard({ label, value, style: s, tooltip, children }) {
   return (
     <div className={`group relative rounded-xl p-5 border border-gray-800 ${s.card}`}>
       {tooltip && (
-        <div className="pointer-events-none invisible opacity-0 group-hover:visible group-hover:opacity-100 transition-opacity duration-150 absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-30 w-60 max-w-[calc(100vw-2rem)] px-3 py-2.5 rounded-lg bg-gray-800 border border-gray-700 text-xs text-gray-300 leading-relaxed shadow-xl">
+        <div className="pointer-events-none invisible opacity-0 group-hover:visible group-hover:opacity-100 transition-opacity duration-150 absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-30 w-60 max-w-[calc(100%+1rem)] px-3 py-2.5 rounded-lg bg-gray-800 border border-gray-700 text-xs text-gray-300 leading-relaxed shadow-xl">
           {tooltip}
         </div>
       )}
@@ -275,7 +275,7 @@ function InfoPill({ icon, label, value, valueClass, tooltip }) {
   return (
     <div className="group relative bg-gray-900 rounded-lg px-4 py-3 border border-gray-800 flex items-center gap-3">
       {tooltip && (
-        <div className="pointer-events-none invisible opacity-0 group-hover:visible group-hover:opacity-100 transition-opacity duration-150 absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-30 w-60 max-w-[calc(100vw-2rem)] px-3 py-2.5 rounded-lg bg-gray-800 border border-gray-700 text-xs text-gray-300 leading-relaxed shadow-xl">
+        <div className="pointer-events-none invisible opacity-0 group-hover:visible group-hover:opacity-100 transition-opacity duration-150 absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-30 w-60 max-w-[calc(100%+1rem)] px-3 py-2.5 rounded-lg bg-gray-800 border border-gray-700 text-xs text-gray-300 leading-relaxed shadow-xl">
           {tooltip}
         </div>
       )}
@@ -284,6 +284,38 @@ function InfoPill({ icon, label, value, valueClass, tooltip }) {
         <div className="text-[11px] text-gray-500 leading-none mb-1">{label}</div>
         <div className={`text-sm font-semibold ${valueClass ?? 'text-gray-200'}`}>{value}</div>
       </div>
+    </div>
+  )
+}
+
+// Live UTC clock. Own component with its own timer, so the per-second tick
+// re-renders only the clock, not the whole dashboard. Each tick is aligned to
+// the next full second so the display never lags the real time.
+function UtcClock() {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    let id
+    const tick = () => {
+      setNow(new Date())
+      id = setTimeout(tick, 1000 - (Date.now() % 1000))
+    }
+    id = setTimeout(tick, 1000 - (Date.now() % 1000))
+    return () => clearTimeout(id)
+  }, [])
+
+  const iso = now.toISOString()          // 2026-11-28T07:31:05.123Z
+  const hhmm = iso.slice(11, 16)
+  const ss   = iso.slice(16, 19)         // ":05"
+  return (
+    <div
+      className="flex items-baseline gap-1 px-2 py-1 rounded-lg bg-gray-800/60 border border-gray-700/60 select-none"
+      title={`UTC · ${iso.slice(0, 10)}`}
+      aria-label={`UTC-Zeit ${hhmm}`}
+    >
+      <span className="font-mono tabular-nums text-sm font-semibold text-gray-100">
+        {hhmm}<span className="hidden sm:inline text-gray-400">{ss}</span>
+      </span>
+      <span className="text-[10px] font-medium text-gray-500">UTC</span>
     </div>
   )
 }
@@ -382,19 +414,23 @@ export default function PropagationDashboard() {
       {/* ── Header ── */}
       <header className="sticky top-0 z-10 bg-gray-900/95 backdrop-blur border-b border-gray-800">
         <div className="max-w-4xl mx-auto px-4 h-14 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2.5 min-w-0">
             <Radio className="w-5 h-5 text-blue-400 shrink-0" />
-            <div>
+            <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="font-semibold text-white text-sm sm:text-base">HF-Ausbreitungsbedingungen</span>
+                <span className="font-semibold text-white text-sm sm:text-base truncate">
+                  <span className="sm:hidden">HF-Ausbreitung</span>
+                  <span className="hidden sm:inline">HF-Ausbreitungsbedingungen</span>
+                </span>
                 <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-900/60 text-blue-300 font-mono border border-blue-800/50 hidden sm:inline">v{APP_VERSION}</span>
               </div>
               <span className="hidden sm:block text-gray-500 text-xs">HamQSL + NOAA</span>
             </div>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <UtcClock />
             {lastUpdated && (
-              <span className="text-xs text-gray-500 hidden sm:block tabular-nums">
+              <span className="text-xs text-gray-500 hidden lg:block tabular-nums">
                 Stand: {lastUpdated.toLocaleTimeString('de-DE')} Uhr
               </span>
             )}
@@ -408,10 +444,12 @@ export default function PropagationDashboard() {
             <button
               onClick={refresh}
               disabled={loading}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-sm font-medium transition-colors"
+              className="flex items-center gap-1.5 px-2.5 md:px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-sm font-medium transition-colors"
+              aria-label="Aktualisieren"
+              title="Aktualisieren"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-              Aktualisieren
+              <span className="hidden md:inline">Aktualisieren</span>
             </button>
           </div>
         </div>

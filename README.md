@@ -1,6 +1,6 @@
 # Amateur Radio Propagation Info
 
-**Version 1.3.8**
+**Version 1.3.9**
 
 A lightweight, browser-based dashboard for real-time HF propagation conditions — solar indices, band conditions, and NOAA space weather forecast. All data is fetched directly in the browser; no server, no registration, no data collection.
 
@@ -71,6 +71,9 @@ A collapsible panel with links to DX clusters, expedition announcements, and DX 
 
 ### NOAA 3-Day Space Weather Forecast
 Full text forecast from NOAA SWPC, collapsible in the UI.
+
+### UTC Clock
+Live UTC time in the header, updated every second — no need to reach for a separate clock when logging QSOs.
 
 ### Auto-Refresh
 Data refreshes automatically every **15 minutes**. Manual refresh always available.

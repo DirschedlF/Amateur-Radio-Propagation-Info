@@ -12,7 +12,7 @@ Brainstorming-Ergebnis vom 2026-02-26, sortiert nach Aufwand/Nutzen.
 - [x] **#2 — Geomagnetsturm-Warnbanner** *(v1.2.0)*
   Wenn K-Index ≥ 5: prominenter roter Banner mit `"Geomagnetsturm G{n} — Kurzwelle gestört"`. Dismissable, kommt beim nächsten Refresh zurück.
 
-- [ ] **#3 — UTC-Uhr im Header**
+- [x] **#3 — UTC-Uhr im Header** *(v1.3.9)*
   Einfache Echtzeit-UTC-Anzeige neben dem Refresh-Button. OMs arbeiten immer in UTC — das spart den Griff zur Uhr.
 
 - [ ] **#4 — VHF/EME-Bedingungen**
